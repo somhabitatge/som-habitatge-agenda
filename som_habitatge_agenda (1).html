@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agenda Som Habitatge</title>
+<script src="https://alcdn.msauth.net/browser/2.38.3/js/msal-browser.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sh-orange: #e97032;
+  --sh-orange-dark: #c45a20;
+  --sh-orange-light: #f5a570;
+  --sh-orange-bg: #fdf2eb;
+  --sh-cream: #F7F4F0;
+  --sh-text: #1E1A16;
+  --sh-muted: #8a7060;
+  --sh-border: rgba(233,112,50,0.15);
+  --sh-blue: #2a5fa8;
+  --sh-purple: #6B3A8A;
+  --sh-red: #C04A2D;
+  --sh-green: #2e7d52;
+  --white: #ffffff;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--sh-cream);
+  color: var(--sh-text);
+  min-height: 100vh;
+}
+
+/* ── LAYOUT ── */
+.app { max-width: 860px; margin: 0 auto; padding: 24px 20px; }
+
+/* ── HEADER ── */
+.app-header {
+  background: var(--sh-orange);
+  border-radius: 16px;
+  padding: 20px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+  position: relative;
+  overflow: hidden;
+}
+.app-header::before {
+  content: '';
+  position: absolute; right: -30px; bottom: -30px;
+  width: 120px; height: 120px; border-radius: 50%;
+  background: rgba(255,255,255,0.08);
+}
+.app-header::after {
+  content: '';
+  position: absolute; right: 80px; top: -20px;
+  width: 70px; height: 70px; border-radius: 50%;
+  background: rgba(255,255,255,0.05);
+}
+.header-logo { display: flex; align-items: center; gap: 14px; position: relative; z-index: 1; }
+.header-logo svg { height: 48px; width: auto; filter: brightness(0) invert(1); }
+.header-title { color: white; position: relative; z-index: 1; }
+.header-title h1 { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; }
+.header-title p { font-size: 12px; opacity: 0.75; margin-top: 2px; letter-spacing: 0.5px; }
+.header-actions { position: relative; z-index: 1; }
+
+/* ── BUTTONS ── */
+.btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 9px 18px; border-radius: 10px; font-size: 13px;
+  font-weight: 500; cursor: pointer; border: none;
+  font-family: 'DM Sans', sans-serif; transition: all 0.15s;
+  text-decoration: none;
+}
+.btn-white { background: white; color: var(--sh-orange-dark); }
+.btn-white:hover { background: #fff8f4; }
+.btn-orange { background: var(--sh-orange); color: white; }
+.btn-orange:hover { background: var(--sh-orange-dark); }
+.btn-outline { background: none; color: var(--sh-orange); border: 1.5px solid var(--sh-orange); }
+.btn-outline:hover { background: var(--sh-orange-bg); }
+.btn-ghost { background: rgba(255,255,255,0.15); color: white; border: 1px solid rgba(255,255,255,0.3); }
+.btn-ghost:hover { background: rgba(255,255,255,0.25); }
+.btn-sm { padding: 6px 13px; font-size: 12px; }
+.btn-danger { background: none; color: var(--sh-red); border: 1px solid rgba(192,74,45,0.3); }
+.btn-danger:hover { background: rgba(192,74,45,0.06); }
+
+/* ── CARD ── */
+.card {
+  background: white;
+  border-radius: 14px;
+  border: 0.5px solid var(--sh-border);
+  padding: 20px 24px;
+  margin-bottom: 16px;
+}
+.card-title {
+  font-size: 14px; font-weight: 500; color: var(--sh-text);
+  margin-bottom: 14px; display: flex; align-items: center; gap: 8px;
+}
+.card-title .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sh-orange); }
+
+/* ── TABS ── */
+.tabs { display: flex; gap: 4px; margin-bottom: 20px; background: white; border-radius: 12px; padding: 5px; border: 0.5px solid var(--sh-border); }
+.tab { flex: 1; text-align: center; padding: 9px 12px; border-radius: 9px; font-size: 13px; font-weight: 500; cursor: pointer; color: var(--sh-muted); border: none; background: none; font-family: 'DM Sans', sans-serif; transition: all 0.15s; }
+.tab.active { background: var(--sh-orange); color: white; }
+.tab:hover:not(.active) { color: var(--sh-orange); }
+.tab-panel { display: none; } .tab-panel.active { display: block; }
+
+/* ── FORM ── */
+.form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.form-row { margin-bottom: 12px; }
+.form-label { font-size: 11px; font-weight: 500; color: var(--sh-muted); text-transform: uppercase; letter-spacing: 0.6px; display: block; margin-bottom: 5px; }
+input[type=text], input[type=date], input[type=time], input[type=number], select, textarea {
+  width: 100%; padding: 9px 12px; font-size: 13px;
+  border: 0.5px solid rgba(233,112,50,0.25); border-radius: 9px;
+  background: white; color: var(--sh-text); font-family: 'DM Sans', sans-serif;
+  outline: none; transition: border-color 0.15s;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--sh-orange); box-shadow: 0 0 0 3px rgba(233,112,50,0.08); }
+textarea { height: 70px; resize: vertical; }
+
+/* ── EVENT LIST ── */
+.event-list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.event-item {
+  display: flex; align-items: center; gap: 12px; padding: 11px 14px;
+  background: white; border-radius: 10px; border: 0.5px solid var(--sh-border);
+  transition: border-color 0.15s;
+}
+.event-item:hover { border-color: rgba(233,112,50,0.3); }
+.event-color-bar { width: 4px; height: 36px; border-radius: 3px; flex-shrink: 0; }
+.event-info { flex: 1; min-width: 0; }
+.event-title-text { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.event-meta-text { font-size: 11px; color: var(--sh-muted); margin-top: 2px; }
+.badge { display: inline-block; font-size: 10px; font-weight: 500; padding: 2px 8px; border-radius: 20px; white-space: nowrap; }
+.badge-socis { background: rgba(42,95,168,0.1); color: #1a3f78; }
+.badge-junta { background: rgba(107,58,138,0.1); color: #3A1058; }
+.badge-tots { background: rgba(233,112,50,0.1); color: #8a3010; }
+.badge-festiu { background: rgba(192,74,45,0.08); color: #7A1A08; }
+
+/* ── MS LOGIN ── */
+.login-box {
+  background: white; border-radius: 14px; border: 0.5px solid var(--sh-border);
+  padding: 32px; text-align: center; margin-bottom: 16px;
+}
+.login-icon { width: 56px; height: 56px; background: #E8F1FB; border-radius: 14px; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; }
+.login-box h3 { font-size: 16px; font-weight: 500; margin-bottom: 8px; }
+.login-box p { font-size: 13px; color: var(--sh-muted); margin-bottom: 20px; line-height: 1.6; }
+.ms-btn {
+  display: inline-flex; align-items: center; gap: 10px; padding: 11px 22px;
+  background: #0078d4; color: white; border: none; border-radius: 10px;
+  font-size: 14px; font-weight: 500; cursor: pointer; font-family: 'DM Sans', sans-serif;
+  transition: background 0.15s;
+}
+.ms-btn:hover { background: #006cbd; }
+
+/* ── SYNC STATUS ── */
+.sync-bar {
+  display: flex; align-items: center; gap: 10px; padding: 10px 16px;
+  background: rgba(46,125,82,0.08); border: 0.5px solid rgba(46,125,82,0.2);
+  border-radius: 10px; font-size: 12px; color: var(--sh-green); margin-bottom: 14px;
+}
+.sync-bar .dot-green { width: 8px; height: 8px; border-radius: 50%; background: var(--sh-green); flex-shrink: 0; }
+.user-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; background: rgba(255,255,255,0.2); border-radius: 20px; font-size: 12px; color: white; }
+
+/* ── SETUP NOTICE ── */
+.setup-notice {
+  background: rgba(233,112,50,0.06); border: 1px dashed rgba(233,112,50,0.4);
+  border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; font-size: 12px; color: var(--sh-muted); line-height: 1.7;
+}
+.setup-notice strong { color: var(--sh-orange-dark); }
+.setup-notice code { background: rgba(233,112,50,0.1); padding: 1px 5px; border-radius: 4px; font-size: 11px; color: var(--sh-orange-dark); }
+
+/* ── AGENDA PREVIEW ── */
+.preview-wrap { font-family: 'DM Sans', sans-serif; }
+.preview-header { background: var(--sh-orange); padding: 22px 26px; border-radius: 12px 12px 0 0; }
+.preview-header h2 { font-family: 'Playfair Display', serif; font-size: 20px; font-weight: 700; color: white; }
+.preview-header p { font-size: 12px; color: rgba(255,255,255,0.78); margin-top: 4px; }
+.preview-body { border: 1px solid rgba(233,112,50,0.18); border-top: none; border-radius: 0 0 12px 12px; background: white; padding: 22px 26px; }
+.preview-month-title { font-family: 'Playfair Display', serif; font-size: 15px; font-weight: 700; color: var(--sh-orange); border-bottom: 1px solid var(--sh-border); padding-bottom: 6px; margin-bottom: 12px; margin-top: 20px; }
+.preview-month-title:first-child { margin-top: 0; }
+.preview-event-row { display: flex; gap: 14px; padding: 9px 0; border-bottom: 0.5px solid var(--sh-border); align-items: flex-start; }
+.preview-event-row:last-child { border-bottom: none; }
+.preview-date { min-width: 60px; text-align: center; }
+.preview-day-num { font-family: 'Playfair Display', serif; font-size: 24px; font-weight: 700; color: var(--sh-orange); line-height: 1; }
+.preview-day-name { font-size: 10px; color: var(--sh-muted); text-transform: uppercase; letter-spacing: 0.8px; }
+.preview-event-body { flex: 1; }
+.preview-type-pill { display: inline-block; font-size: 10px; font-weight: 500; padding: 2px 7px; border-radius: 3px; margin-bottom: 3px; }
+.preview-event-name { font-size: 13px; font-weight: 500; color: var(--sh-text); }
+.preview-event-details { font-size: 11px; color: var(--sh-muted); margin-top: 2px; }
+.preview-footer { border-top: 0.5px solid var(--sh-border); margin-top: 14px; padding-top: 12px; font-size: 11px; color: var(--sh-muted); text-align: center; }
+
+.html-output-box {
+  background: #fafafa; border: 0.5px solid var(--sh-border); border-radius: 10px;
+  padding: 12px; font-family: monospace; font-size: 11px; color: var(--sh-muted);
+  white-space: pre-wrap; word-break: break-all; max-height: 140px; overflow-y: auto;
+  margin-top: 10px;
+}
+.empty { text-align: center; padding: 2rem; color: var(--sh-muted); font-size: 13px; }
+.spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.4); border-top-color: white; border-radius: 50%; animation: spin 0.7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.actions-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.info-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; background: var(--sh-orange-bg); border-radius: 20px; font-size: 11px; color: var(--sh-orange-dark); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <div class="app-header">
+    <div class="header-logo">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 705 345" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <clipPath id="h1"><path d="M110 127.7L130 127.7L130 147L110 147Z"/></clipPath>
+          <clipPath id="h2"><path d="M170 127.7L190 127.7L190 147L170 147Z"/></clipPath>
+          <clipPath id="h3"><path d="M108.5 149L147 149L147 181.7L108.5 181.7Z"/></clipPath>
+          <clipPath id="h4"><path d="M147 149L191.7 149L191.7 181.7L147 181.7Z"/></clipPath>
+          <clipPath id="h5"><path d="M63.8 108.2L82.6 108.2L82.6 197.9L63.8 197.9Z"/></clipPath>
+          <clipPath id="h6"><path d="M63.8 178.2L230.1 178.2L230.1 197.9L63.8 197.9Z"/></clipPath>
+          <clipPath id="h7"><path d="M220.7 56.1L240.7 56.1L240.7 197.9L220.7 197.9Z"/></clipPath>
+        </defs>
+        <g clip-path="url(#h1)"><path fill="white" d="M129.2 137.3C129.2 142.6 125 146.8 119.7 146.8C114.5 146.8 110.2 142.6 110.2 137.3C110.2 132.1 114.5 127.8 119.7 127.8C125 127.8 129.2 132.1 129.2 137.3Z"/></g>
+        <g clip-path="url(#h2)"><path fill="white" d="M170.9 137.3C170.9 142.6 175.1 146.8 180.4 146.8C185.6 146.8 189.9 142.6 189.9 137.3C189.9 132.1 185.6 127.8 180.4 127.8C175.1 127.8 170.9 132.1 170.9 137.3Z"/></g>
+        <g clip-path="url(#h3)"><path fill="white" d="M144.8 170C144.6 168 145.4 166.1 146.7 164.7C138.6 163.2 135.3 159.3 132.5 155.7C131.1 154 129.7 152.3 128 151.2C127.9 151.1 127.8 151.1 127.8 151.1C126.3 149.8 124.4 149.1 122.3 149.1L117.1 149.1C112.4 149.1 108.5 153 108.5 157.7L108.5 181.7L130.9 181.7L130.9 166.2C134.2 169.1 138.9 171.8 146 173C145.4 172.1 144.9 171.1 144.8 170Z"/></g>
+        <g clip-path="url(#h4)"><path fill="white" d="M183 149.1L177.8 149.1C175.7 149.1 173.8 149.8 172.3 151.1C172.3 151.1 172.2 151.1 172.2 151.2C170.4 152.3 169.1 154 167.7 155.7C164.5 159.6 160.9 164.1 150.9 165.2C148.7 165.4 147.1 167.5 147.3 169.7C147.5 171.8 149.3 173.4 151.4 173.4C151.5 173.4 151.7 173.4 151.9 173.4C160.3 172.4 165.6 169.4 169.2 166.2L169.2 181.7L191.7 181.7L191.7 157.7C191.7 153 187.8 149.1 183 149.1Z"/></g>
+        <g clip-path="url(#h5)"><path fill="white" d="M82.6 108.2L63.8 108.2L63.8 197.9L82.6 197.9Z"/></g>
+        <g clip-path="url(#h6)"><path fill="white" d="M230.1 178.2L63.8 178.2L63.8 197.9L230.1 197.9Z"/></g>
+        <g clip-path="url(#h7)"><path fill="white" d="M240.7 56.1L220.7 56.1L220.7 197.9L240.7 197.9Z"/></g>
+        <path fill="white" d="M63.8 108L147 55.1L157.1 70.9L73.9 123.8Z"/>
+        <path fill="white" d="M147.2 55.1L208.3 86.9L200 102.8L138.9 70.9Z"/>
+        <path fill="white" d="M191.3 75.6L210.7 85.5L200.9 104.9L181.5 95Z"/>
+        <g transform="translate(262,120)"><text font-family="serif" font-size="72" font-weight="700" fill="white" letter-spacing="1">SOM</text></g>
+        <g transform="translate(262,205)"><text font-family="sans-serif" font-size="38" font-weight="400" fill="white" letter-spacing="8">HABITATGE</text></g>
+        <g transform="translate(262,255)"><text font-family="sans-serif" font-size="22" font-weight="300" fill="rgba(255,255,255,0.75)" letter-spacing="2">UNIÓ DE PROPIETARIS</text></g>
+      </svg>
+      <div class="header-title">
+        <h1>Gestió d'Agenda</h1>
+        <p>Generador d'agenda per a socis i junta</p>
+      </div>
+    </div>
+    <div class="header-actions" id="headerActions">
+      <button class="btn btn-ghost" onclick="loginMS()" id="loginBtn">
+        <svg width="16" height="16" viewBox="0 0 21 21" fill="none"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>
+        Connecta Microsoft 365
+      </button>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('events')">📋 Events</button>
+    <button class="tab" onclick="switchTab('generate')">✉️ Generar Agenda</button>
+  </div>
+
+  <!-- TAB: EVENTS -->
+  <div class="tab-panel active" id="tab-events">
+
+    <!-- MS Sync section -->
+    <div id="msSection">
+      <div class="login-box" id="loginBox">
+        <div class="login-icon">
+          <svg width="28" height="28" viewBox="0 0 21 21"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>
+        </div>
+        <h3>Connecta el teu Microsoft Calendar</h3>
+        <p>Importa automàticament els events de l'Outlook.<br>Filtra per categories: <strong>Socis</strong>, <strong>Junta</strong> o <strong>Tots</strong>.</p>
+
+        <div class="setup-notice" style="text-align:left;margin-bottom:20px;">
+          <strong>Configuració única (5 min):</strong><br>
+          1. Ves a <a href="https://portal.azure.com" target="_blank" style="color:var(--sh-orange)">portal.azure.com</a> → Azure Active Directory → App registrations → New registration<br>
+          2. Nom: <code>Som Habitatge Agenda</code> · Compte: "Personal Microsoft accounts only"<br>
+          3. Redirect URI: <code>http://localhost</code> (o la URL on allotges l'app)<br>
+          4. A "API permissions" afegeix: <code>Calendars.Read</code> (delegated)<br>
+          5. Copia el <strong>Application (client) ID</strong> i enganxa'l aquí:
+        </div>
+
+        <div style="display:flex;gap:10px;align-items:flex-end;margin-bottom:16px;">
+          <div style="flex:1">
+            <label class="form-label">Client ID de l'aplicació Azure</label>
+            <input type="text" id="clientIdInput" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" style="font-family:monospace;font-size:12px">
+          </div>
+          <button class="btn btn-orange" onclick="saveClientId()" style="white-space:nowrap;margin-bottom:0">Desar i connectar</button>
+        </div>
+
+        <button class="ms-btn" onclick="loginMS()">
+          <svg width="18" height="18" viewBox="0 0 21 21"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>
+          Inicia sessió amb Microsoft
+        </button>
+      </div>
+
+      <div id="syncBar" class="sync-bar" style="display:none">
+        <div class="dot-green"></div>
+        <span id="syncUser"></span>
+        <button class="btn btn-sm btn-outline" onclick="syncCalendar()" style="margin-left:auto">🔄 Sincronitza ara</button>
+        <button class="btn btn-sm" style="background:none;color:var(--sh-muted);border:none;font-size:11px;cursor:pointer" onclick="logout()">Tancar sessió</button>
+      </div>
+    </div>
+
+    <!-- Manual add -->
+    <div class="card">
+      <div class="card-title"><div class="dot"></div> Afegir event manualment</div>
+      <div class="form-grid-3">
+        <div><label class="form-label">Data</label><input type="date" id="evDate"></div>
+        <div><label class="form-label">Hora inici</label><input type="time" id="evTime" value="17:30"></div>
+        <div><label class="form-label">Hora fi</label><input type="time" id="evTimeEnd" value="18:30"></div>
+      </div>
+      <div class="form-row"><label class="form-label">Títol</label><input type="text" id="evTitle" placeholder="Ex: Webinar — Contractes de Lloguer"></div>
+      <div class="form-grid-2">
+        <div>
+          <label class="form-label">Tipus</label>
+          <select id="evType">
+            <option value="webinar">Webinar</option>
+            <option value="reunio">Reunió</option>
+            <option value="acte">Acte / Jornada</option>
+            <option value="festiu">Festiu</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label">Públic</label>
+          <select id="evAudience">
+            <option value="Socis">Socis</option>
+            <option value="Junta">Junta Directiva</option>
+            <option value="Tots">Tots</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row"><label class="form-label">Ubicació / Enllaç (opcional)</label><input type="text" id="evLocation" placeholder="Espai Permanyer / Zoom / En línia"></div>
+      <button class="btn btn-orange" onclick="addEvent()">+ Afegir event</button>
+    </div>
+
+    <!-- Event list -->
+    <div class="card">
+      <div class="card-title" style="justify-content:space-between">
+        <div style="display:flex;align-items:center;gap:8px"><div class="dot"></div> <span id="listTitle">Tots els events</span></div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <select id="listFilter" style="font-size:11px;padding:4px 8px;width:auto" onchange="renderList()">
+            <option value="all">Tot</option>
+            <option value="Socis">Socis</option>
+            <option value="Junta">Junta</option>
+            <option value="Tots">Tots</option>
+          </select>
+          <button class="btn btn-sm btn-danger" onclick="clearAll()">Borra tot</button>
+        </div>
+      </div>
+      <div id="eventList"></div>
+    </div>
+  </div>
+
+  <!-- TAB: GENERATE -->
+  <div class="tab-panel" id="tab-generate">
+    <div class="card">
+      <div class="card-title"><div class="dot"></div> Configuració de l'agenda</div>
+      <div class="form-grid-2">
+        <div>
+          <label class="form-label">Destinataris</label>
+          <select id="genAudience">
+            <option value="Socis">Socis</option>
+            <option value="Junta">Junta Directiva</option>
+            <option value="Tots">Tots (Socis + Junta)</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label">Període</label>
+          <select id="genPeriod">
+            <option value="1">1 mes</option>
+            <option value="2">2 mesos</option>
+            <option value="3">3 mesos</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <div>
+          <label class="form-label">Mes inicial</label>
+          <select id="genMonth">
+            <option value="0">Gener</option><option value="1">Febrer</option><option value="2">Març</option>
+            <option value="3">Abril</option><option value="4" selected>Maig</option><option value="5">Juny</option>
+            <option value="6">Juliol</option><option value="7">Agost</option><option value="8">Setembre</option>
+            <option value="9">Octubre</option><option value="10">Novembre</option><option value="11">Desembre</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label">Any</label>
+          <input type="number" id="genYear" value="2026" min="2024" max="2030">
+        </div>
+      </div>
+      <div class="form-row">
+        <label class="form-label">Text introductori (opcional)</label>
+        <textarea id="genIntro" placeholder="Benvolguts socis, us enviem l'agenda d'activitats del proper mes..."></textarea>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-orange" onclick="renderPreview()">👁 Previsualitzar</button>
+        <button class="btn btn-outline" onclick="copyHTML()">📋 Copiar HTML per Outlook</button>
+      </div>
+      <div class="info-chip">
+        💡 A Outlook: Nou correu → Insertar → HTML / Codi font → Enganxa el codi
+      </div>
+    </div>
+
+    <div id="previewSection" style="display:none">
+      <div class="card">
+        <div class="card-title"><div class="dot"></div> Previsualització</div>
+        <div id="previewInner"></div>
+      </div>
+      <div class="card">
+        <div class="card-title" style="justify-content:space-between">
+          <div style="display:flex;align-items:center;gap:8px"><div class="dot"></div> Codi HTML per Outlook</div>
+          <button class="btn btn-sm btn-outline" onclick="copyHTML()">Copiar</button>
+        </div>
+        <div class="html-output-box" id="htmlOut"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── CONFIG ──
+const MONTHS = ['Gener','Febrer','Març','Abril','Maig','Juny','Juliol','Agost','Setembre','Octubre','Novembre','Desembre'];
+const DAYS = ['Diumenge','Dilluns','Dimarts','Dimecres','Dijous','Divendres','Dissabte'];
+const TYPE_COLORS = {
+  webinar:  {bg:'rgba(42,95,168,0.12)', text:'#1a3f78', bar:'#2a5fa8', label:'Webinar'},
+  reunio:   {bg:'rgba(233,112,50,0.12)', text:'#8a3010', bar:'#e97032', label:'Reunió'},
+  acte:     {bg:'rgba(107,58,138,0.12)', text:'#3A1058', bar:'#6B3A8A', label:'Acte'},
+  festiu:   {bg:'rgba(192,74,45,0.08)', text:'#7A1A08', bar:'#C04A2D', label:'Festiu'}
+};
+
+// ── STATE ──
+let events = JSON.parse(localStorage.getItem('sh_events') || 'null') || [
+  {id:1,date:'2026-05-20',time:'17:30',timeEnd:'18:30',title:'[Webinar] VIVARA – Contractes de Lloguer',type:'webinar',audience:'Socis',location:'En línia'},
+  {id:2,date:'2026-06-10',time:'17:30',timeEnd:'18:30',title:'Sostenibilitat – ConfixClima',type:'webinar',audience:'Junta',location:'En línia'},
+  {id:3,date:'2026-06-18',time:'19:00',timeEnd:'23:00',title:'[Reunió] Espai Permanyer',type:'reunio',audience:'Socis',location:'Espai Permanyer'},
+  {id:4,date:'2026-07-01',time:'17:30',timeEnd:'18:30',title:'[Webinar] Formació Fiscal – Eduard Soler',type:'webinar',audience:'Socis',location:'En línia'},
+  {id:5,date:'2026-07-14',time:'11:00',timeEnd:'13:00',title:"Copa d'Estiu dels Socis SH",type:'acte',audience:'Junta',location:''}
+];
+let nextId = events.length ? Math.max(...events.map(e=>e.id))+1 : 1;
+let msalInstance = null;
+let currentAccount = null;
+let generatedHTML = '';
+
+function save() { localStorage.setItem('sh_events', JSON.stringify(events)); }
+
+// ── TABS ──
+function switchTab(t) {
+  document.querySelectorAll('.tab').forEach((b,i)=>b.classList.toggle('active',['events','generate'][i]===t));
+  document.querySelectorAll('.tab-panel').forEach((p,i)=>p.classList.toggle('active',['tab-events','tab-generate'][i]==='tab-'+t));
+}
+
+// ── EVENTS ──
+function addEvent() {
+  const date=document.getElementById('evDate').value;
+  const title=document.getElementById('evTitle').value.trim();
+  if(!date||!title){alert('Cal data i títol.');return;}
+  events.push({
+    id:nextId++, date, time:document.getElementById('evTime').value,
+    timeEnd:document.getElementById('evTimeEnd').value, title,
+    type:document.getElementById('evType').value,
+    audience:document.getElementById('evAudience').value,
+    location:document.getElementById('evLocation').value.trim()
+  });
+  save();
+  document.getElementById('evTitle').value='';
+  document.getElementById('evLocation').value='';
+  renderList();
+}
+
+function deleteEvent(id) {
+  events=events.filter(e=>e.id!==id);
+  save(); renderList();
+}
+
+function clearAll() {
+  if(confirm('Vols eliminar tots els events?')){events=[];nextId=1;save();renderList();}
+}
+
+function renderList() {
+  const filter=document.getElementById('listFilter').value;
+  const sorted=[...events].filter(e=>filter==='all'||e.audience===filter).sort((a,b)=>a.date.localeCompare(b.date));
+  const el=document.getElementById('eventList');
+  if(!sorted.length){el.innerHTML='<div class="empty">Cap event. Afegeix-ne un o connecta Microsoft Calendar.</div>';return;}
+  const aBadge={'Socis':'badge-socis','Junta':'badge-junta','Tots':'badge-tots','Festiu':'badge-festiu'};
+  el.innerHTML=sorted.map(ev=>{
+    const d=new Date(ev.date+'T12:00:00');
+    const tc=TYPE_COLORS[ev.type]||TYPE_COLORS.reunio;
+    const dStr=`${DAYS[d.getDay()].substring(0,3)} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+    return `<div class="event-item">
+      <div class="event-color-bar" style="background:${tc.bar}"></div>
+      <div class="event-info">
+        <div class="event-title-text">${ev.title}</div>
+        <div class="event-meta-text">${dStr} · ${ev.time}–${ev.timeEnd}${ev.location?' · '+ev.location:''}</div>
+      </div>
+      <span class="badge ${aBadge[ev.audience]||'badge-tots'}">${ev.audience}</span>
+      <button onclick="deleteEvent(${ev.id})" style="background:none;border:none;cursor:pointer;color:#aaa;font-size:16px;padding:4px;line-height:1" title="Eliminar">✕</button>
+    </div>`;
+  }).join('');
+}
+
+// ── MICROSOFT AUTH (MSAL) ──
+function initMSAL(clientId) {
+  const config = {
+    auth: {
+      clientId: clientId,
+      authority: 'https://login.microsoftonline.com/common',
+      redirectUri: 'https://somhabitatge.sharepoint.com/sites/info/SOM%20HAB%20%20DOCS/05%20COMUNICACI%C3%93/24%20Calendari%20Activitats/som_habitatge_agenda%20(1).html'
+    },
+    cache: { cacheLocation: 'localStorage', storeAuthStateInCookie: true }
+  };
+  msalInstance = new msal.PublicClientApplication(config);
+  return msalInstance.initialize();
+}
+
+function saveClientId() {
+  const cid=document.getElementById('clientIdInput').value.trim();
+  if(!cid||cid.length<30){alert('Introdueix un Client ID vàlid.');return;}
+  localStorage.setItem('sh_azure_client_id', cid);
+  loginMS();
+}
+
+async function loginMS() {
+  const clientId = document.getElementById('clientIdInput')?.value.trim() || localStorage.getItem('sh_azure_client_id');
+  if(!clientId) { alert('Primer cal introduir el Client ID d\'Azure. Segueix les instruccions de configuració.'); return; }
+  localStorage.setItem('sh_azure_client_id', clientId);
+  if(!msalInstance) await initMSAL(clientId);
+  const scopes = ['Calendars.Read', 'User.Read'];
+  try {
+    const resp = await msalInstance.loginPopup({ scopes, prompt: 'select_account' });
+    currentAccount = resp.account;
+    onLoggedIn();
+  } catch(e) {
+    console.error(e);
+    if(e.errorCode !== 'user_cancelled') alert('Error de connexió: ' + e.message);
+  }
+}
+
+function onLoggedIn() {
+  document.getElementById('loginBox').style.display='none';
+  const bar=document.getElementById('syncBar');
+  bar.style.display='flex';
+  document.getElementById('syncUser').textContent='Connectat com: '+currentAccount.username;
+  const hdr=document.getElementById('loginBtn');
+  if(hdr) hdr.style.display='none';
+  document.getElementById('headerActions').innerHTML=`<div class="user-chip"><svg width="12" height="12" viewBox="0 0 21 21"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>${currentAccount.username}</div>`;
+  syncCalendar();
+}
+
+async function syncCalendar() {
+  if(!msalInstance||!currentAccount){alert('Primer has de connectar Microsoft 365.');return;}
+  const btn=document.querySelector('[onclick="syncCalendar()"]');
+  if(btn){btn.innerHTML='<span class="spinner"></span> Sincronitzant...';btn.disabled=true;}
+  try {
+    const tokenResp = await msalInstance.acquireTokenSilent({
+      scopes: ['Calendars.Read'], account: currentAccount
+    });
+    const token = tokenResp.accessToken;
+    const now = new Date();
+    const start = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+    const end = new Date(now.getFullYear(), now.getMonth()+4, 0).toISOString();
+    const url = `https://graph.microsoft.com/v1.0/me/calendarView?startDateTime=${start}&endDateTime=${end}&$top=100&$select=subject,start,end,location,categories&$orderby=start/dateTime`;
+    const res = await fetch(url, { headers: { Authorization: 'Bearer '+token } });
+    if(!res.ok) throw new Error('Error API: '+res.status);
+    const data = await res.json();
+    importMSEvents(data.value||[]);
+  } catch(e) {
+    console.error(e);
+    alert('Error en sincronitzar: '+e.message);
+  } finally {
+    if(btn){btn.innerHTML='🔄 Sincronitza ara';btn.disabled=false;}
+  }
+}
+
+function importMSEvents(msEvents) {
+  let added=0;
+  msEvents.forEach(ev=>{
+    const dateStr = ev.start.dateTime ? ev.start.dateTime.substring(0,10) : ev.start.date;
+    const timeStr = ev.start.dateTime ? ev.start.dateTime.substring(11,16) : '00:00';
+    const timeEndStr = ev.end.dateTime ? ev.end.dateTime.substring(11,16) : '00:00';
+    const cats = (ev.categories||[]).map(c=>c.toLowerCase());
+    let audience = 'Tots';
+    if(cats.some(c=>c.includes('socis'))) audience='Socis';
+    else if(cats.some(c=>c.includes('junta'))) audience='Junta';
+    let type = 'reunio';
+    const title = (ev.subject||'').toLowerCase();
+    if(title.includes('webinar')) type='webinar';
+    else if(title.includes('jornada')||title.includes('acte')) type='acte';
+    else if(title.includes('festiu')) type='festiu';
+    const exists = events.some(e=>e.date===dateStr&&e.title===ev.subject);
+    if(!exists) {
+      events.push({id:nextId++, date:dateStr, time:timeStr, timeEnd:timeEndStr, title:ev.subject||'(sense títol)', type, audience, location:(ev.location?.displayName||'')});
+      added++;
+    }
+  });
+  save(); renderList();
+  const bar=document.getElementById('syncBar');
+  const msg = document.createElement('span');
+  msg.style.cssText='font-size:11px;color:var(--sh-green);margin-left:4px';
+  msg.textContent = added>0 ? `✓ ${added} events importats` : '✓ Tot al dia';
+  bar.appendChild(msg);
+  setTimeout(()=>msg.remove(),3000);
+}
+
+function logout() {
+  if(msalInstance&&currentAccount) msalInstance.logoutPopup({account:currentAccount}).catch(()=>{});
+  currentAccount=null;
+  document.getElementById('loginBox').style.display='block';
+  document.getElementById('syncBar').style.display='none';
+  document.getElementById('headerActions').innerHTML=`<button class="btn btn-ghost" onclick="loginMS()"><svg width="16" height="16" viewBox="0 0 21 21" fill="none"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>Connecta Microsoft 365</button>`;
+}
+
+// ── GENERATE AGENDA ──
+function getEvents(audience, year, month, numMonths) {
+  return events.filter(ev=>{
+    const d=new Date(ev.date+'T12:00:00');
+    let inRange=false;
+    for(let i=0;i<numMonths;i++){
+      let m=(month+i)%12, y=year+Math.floor((month+i)/12);
+      if(d.getFullYear()===y&&d.getMonth()===m){inRange=true;break;}
+    }
+    if(!inRange) return false;
+    if(audience==='Tots') return true;
+    return ev.audience===audience||ev.audience==='Tots';
+  }).sort((a,b)=>a.date.localeCompare(b.date));
+}
+
+function buildHTML(filtered, audience, year, month, numMonths, intro) {
+  const title = audience==='Tots'?'Agenda Som Habitatge':'Agenda '+audience+' — Som Habitatge';
+  const periodeLabel = numMonths===1 ? MONTHS[month]+' '+year : MONTHS[month]+' – '+MONTHS[(month+numMonths-1)%12]+' '+year;
+  let monthsHTML='';
+  for(let i=0;i<numMonths;i++){
+    let m=(month+i)%12, y=year+Math.floor((month+i)/12);
+    const me=filtered.filter(ev=>{const d=new Date(ev.date+'T12:00:00');return d.getFullYear()===y&&d.getMonth()===m;});
+    if(!me.length) continue;
+    const rows=me.map(ev=>{
+      const d=new Date(ev.date+'T12:00:00');
+      const tc=TYPE_COLORS[ev.type]||TYPE_COLORS.reunio;
+      return `<tr>
+        <td style="min-width:68px;text-align:center;padding:10px 8px;border-bottom:0.5px solid rgba(233,112,50,0.15);vertical-align:top">
+          <div style="font-family:Georgia,serif;font-size:24px;font-weight:700;color:#e97032;line-height:1">${d.getDate()}</div>
+          <div style="font-size:10px;color:#8a7060;text-transform:uppercase;letter-spacing:0.8px">${DAYS[d.getDay()].substring(0,3)}</div>
+        </td>
+        <td style="padding:10px 8px;border-bottom:0.5px solid rgba(233,112,50,0.15);vertical-align:top">
+          <span style="display:inline-block;font-size:10px;font-weight:500;padding:2px 7px;border-radius:3px;background:${tc.bg};color:${tc.text};margin-bottom:4px">${tc.label}</span>
+          <div style="font-size:13px;font-weight:500;color:#1E1A16">${ev.title}</div>
+          <div style="font-size:11px;color:#8a7060;margin-top:2px">${ev.time}${ev.timeEnd&&ev.timeEnd!==ev.time?' – '+ev.timeEnd:''}${ev.location?' · '+ev.location:''}</div>
+        </td>
+      </tr>`;
+    }).join('');
+    monthsHTML+=`<div style="margin-bottom:22px">
+      <div style="font-family:Georgia,serif;font-size:15px;font-weight:700;color:#e97032;border-bottom:1px solid rgba(233,112,50,0.18);padding-bottom:6px;margin-bottom:12px">${MONTHS[m]} ${y}</div>
+      <table style="width:100%;border-collapse:collapse">${rows}</table>
+    </div>`;
+  }
+  if(!monthsHTML) monthsHTML='<p style="color:#8a7060;font-size:13px;padding:1rem 0">Cap event per al període seleccionat.</p>';
+  const introHTML = intro ? `<p style="font-size:13px;color:#4a3a2a;line-height:1.7;margin-bottom:20px;padding:12px 16px;background:rgba(233,112,50,0.06);border-left:3px solid #e97032;border-radius:0 8px 8px 0">${intro}</p>` : '';
+  return `<div style="font-family:Arial,Helvetica,sans-serif;max-width:620px;margin:0 auto">
+<div style="background:#e97032;padding:22px 26px;border-radius:12px 12px 0 0">
+  <div style="color:white;font-family:Georgia,serif;font-size:20px;font-weight:700">${title}</div>
+  <div style="color:rgba(255,255,255,0.78);font-size:12px;margin-top:4px">${periodeLabel}</div>
+</div>
+<div style="border:1px solid rgba(233,112,50,0.18);border-top:none;border-radius:0 0 12px 12px;padding:22px 26px;background:white">
+  ${introHTML}${monthsHTML}
+  <div style="border-top:0.5px solid rgba(233,112,50,0.18);padding-top:12px;margin-top:8px;font-size:11px;color:#8a7060;text-align:center">
+    Som Habitatge — Unió de Propietaris · somhabitatge.cat
+  </div>
+</div>
+</div>`;
+}
+
+function renderPreview() {
+  const audience=document.getElementById('genAudience').value;
+  const numMonths=parseInt(document.getElementById('genPeriod').value);
+  const month=parseInt(document.getElementById('genMonth').value);
+  const year=parseInt(document.getElementById('genYear').value);
+  const intro=document.getElementById('genIntro').value.trim();
+  const filtered=getEvents(audience,year,month,numMonths);
+  generatedHTML=buildHTML(filtered,audience,year,month,numMonths,intro);
+  document.getElementById('previewSection').style.display='block';
+  document.getElementById('previewInner').innerHTML=generatedHTML;
+  document.getElementById('htmlOut').textContent=generatedHTML;
+}
+
+function copyHTML() {
+  if(!generatedHTML) renderPreview();
+  if(navigator.clipboard){
+    navigator.clipboard.writeText(generatedHTML).then(()=>alert('✓ HTML copiat!\n\nA Outlook: Nou correu → Insertar → HTML → Enganxa el codi'));
+  } else {
+    const ta=document.createElement('textarea');ta.value=generatedHTML;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);
+    alert('✓ HTML copiat! A Outlook: Nou correu → Insertar → HTML.');
+  }
+}
+
+// ── AUTO-RESTORE SESSION ──
+async function tryRestoreSession() {
+  const clientId=localStorage.getItem('sh_azure_client_id');
+  if(!clientId) return;
+  document.getElementById('clientIdInput') && (document.getElementById('clientIdInput').value=clientId);
+  try {
+    await initMSAL(clientId);
+    const accounts=msalInstance.getAllAccounts();
+    if(accounts.length>0){currentAccount=accounts[0];onLoggedIn();}
+  } catch(e){console.log('No session to restore');}
+}
+
+// ── INIT ──
+renderList();
+tryRestoreSession();
+</script>
+</body>
+</html>
